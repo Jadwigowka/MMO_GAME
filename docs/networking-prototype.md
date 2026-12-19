@@ -14,12 +14,13 @@ Client to server:
 - `join`: join a room and set a display name;
 - `broadcast`: send a message to everyone in the room;
 - `direct`: send a message to one player ID;
-- `variable`: publish a string key/value update;
+- `variable`: publish a room-wide string key/value update;
+- `player_variable`: update a string variable owned by the sending player. The server stores it on that player and broadcasts the change to the room;
 - `position`: publish numeric X/Y coordinates.
 
 Server to client:
 - `joined`, `players`, `player_joined`, `player_left`;
-- `message`, `variable`, `position`;
+- `message`, `variable`, `player_variable`, `position`;
 - `error`.
 
 ## Known limitations
@@ -27,6 +28,7 @@ Server to client:
 - Room IDs are public and guessable.
 - There is no account or identity verification.
 - State is in memory and is not persisted.
+- Player variables are currently client-writable; the server relays and stores them but does not validate game rules. Do not trust them for scores, currency, inventory, or other cheat-sensitive state.
 - There is no authoritative game simulation or anti-cheat validation.
 - The extension's default server URL is a placeholder and must be configured.
 - The prototype has not yet been validated in a complete end-to-end multiplayer game session.
