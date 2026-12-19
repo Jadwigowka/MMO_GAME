@@ -2,12 +2,12 @@
 
 A standalone repository for the Stealth Game project.
 
-The repository is intended to hold the complete game as its design and architecture develop. The current contents are an initial multiplayer/networking prototype carried over from the separate TurboWarp work. This is infrastructure, not a finished game implementation.
+The repository is intended to hold the complete game as its design and architecture develop. The current contents are an initial multiplayer/networking prototype. This is infrastructure, not a finished game implementation.
 
 ## Current structure
 
 - `extension/` — TurboWarp custom extension for multiplayer communication.
-- `server/` — WebSocket relay server used by the extension.
+- `server/` — Python FastAPI WebSocket server used by the extension.
 - `render.yaml` — Render deployment configuration.
 - `docs/` — notes about the current networking prototype.
 
@@ -22,22 +22,40 @@ The extension currently supports:
 - storing and synchronizing per-player string variables, readable by player ID;
 - synchronizing player X/Y positions.
 
-### Run the relay locally
+### Run the server locally
 
-Requirements: Node.js 18 or newer.
+Requirements: Python 3.10 or newer.
+
+Linux/macOS:
 
 ```sh
 cd server
-npm install
-npm start
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 3000
 ```
 
-The relay listens on port `3000`. Its WebSocket endpoint is `ws://localhost:3000/ws`; health endpoint: `http://localhost:3000/health`.
+Windows:
 
-In the TurboWarp extension, use the local WebSocket URL when connecting from a compatible environment.
+```powershell
+cd server
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 3000
+```
+
+The server listens on port `3000`. Its WebSocket endpoint is `ws://localhost:3000/ws`; health endpoint: `http://localhost:3000/health`.
+
+In the TurboWarp extension, use the WebSocket URL of your server when connecting.
+
+### Deploy on Render
+
+The root `render.yaml` configures a Python web service. Render installs `server/requirements.txt` and starts the FastAPI application with Uvicorn.
 
 ## Status
 
-Early prototype. The relay has basic payload and rate limits, but room IDs are public and there is no authentication, persistence, matchmaking, moderation, or end-to-end encryption. Do not use it for sensitive data or production-critical sessions.
+Early prototype. The server has basic payload and rate limits, but room IDs are public and there is no authentication, persistence, matchmaking, moderation, or end-to-end encryption. Player variables are client-writable and must not be trusted for scores, currency, inventory, or other cheat-sensitive state.
 
 The final game architecture, gameplay systems, and multiplayer design are intentionally not fixed yet.
