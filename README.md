@@ -8,7 +8,7 @@ The repository is intended to hold the complete game as its design and architect
 
 - `extension/` — TurboWarp custom extension for multiplayer communication.
 - `server/` — WebSocket relay server used by the extension.
-- `deploy/` — deployment configuration.
+- `render.yaml` — Render deployment configuration.
 - `docs/` — notes about the current networking prototype.
 
 ## Multiplayer prototype
@@ -18,7 +18,8 @@ The extension currently supports:
 - joining a room with a player name;
 - listing players and receiving join/leave events;
 - broadcasting and sending direct messages;
-- sharing string variables;
+- sharing room-wide string variables;
+- storing and synchronizing per-player string variables, readable by player ID;
 - synchronizing player X/Y positions.
 
 ### Run the relay locally
