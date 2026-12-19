@@ -24,6 +24,7 @@
             this._lastError = '';
             this._lastEvent = '';
             this.variables = Object.create(null);
+            this.playerVariables = Object.create(null);
             this.positions = Object.create(null);
             this._connected = false;
             this.joined = false;
@@ -44,13 +45,15 @@
                     '---',
                     {opcode: 'broadcastMessage', blockType: Scratch.BlockType.COMMAND, text: 'send message [MESSAGE] to everyone', arguments: {MESSAGE: {type: Scratch.ArgumentType.STRING, defaultValue: 'hello!'}}},
                     {opcode: 'sendToPlayer', blockType: Scratch.BlockType.COMMAND, text: 'send [MESSAGE] to player [PLAYER]', arguments: {MESSAGE: {type: Scratch.ArgumentType.STRING, defaultValue: 'hello!'}, PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}}},
-                    {opcode: 'setSharedVariable', blockType: Scratch.BlockType.COMMAND, text: 'share variable [KEY] = [VALUE]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'score'}, VALUE: {type: Scratch.ArgumentType.STRING, defaultValue: '0'}}}, 
+                    {opcode: 'setSharedVariable', blockType: Scratch.BlockType.COMMAND, text: 'set room variable [KEY] = [VALUE]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'score'}, VALUE: {type: Scratch.ArgumentType.STRING, defaultValue: '0'}}},
+                    {opcode: 'setMyVariable', blockType: Scratch.BlockType.COMMAND, text: 'set my player variable [KEY] = [VALUE]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'health'}, VALUE: {type: Scratch.ArgumentType.STRING, defaultValue: '100'}}}, 
                     {opcode: 'sendPosition', blockType: Scratch.BlockType.COMMAND, text: 'send my position x: [X] y: [Y]', arguments: {X: {type: Scratch.ArgumentType.NUMBER, defaultValue: 0}, Y: {type: Scratch.ArgumentType.NUMBER, defaultValue: 0}}},
                     '---',
                     {opcode: 'whenMessageReceived', blockType: Scratch.BlockType.HAT, text: 'when multiplayer message received'},
                     {opcode: 'whenPlayerJoined', blockType: Scratch.BlockType.HAT, text: 'when a player joins'},
                     {opcode: 'whenPlayerLeft', blockType: Scratch.BlockType.HAT, text: 'when a player leaves'},
-                    {opcode: 'whenSharedVariable', blockType: Scratch.BlockType.HAT, text: 'when shared variable changes'},
+                    {opcode: 'whenSharedVariable', blockType: Scratch.BlockType.HAT, text: 'when room variable changes'},
+                    {opcode: 'whenPlayerVariable', blockType: Scratch.BlockType.HAT, text: 'when a player variable changes'},
                     '---',
                     {opcode: 'connected', blockType: Scratch.BlockType.BOOLEAN, text: 'connected?'},
                     {opcode: 'inRoom', blockType: Scratch.BlockType.BOOLEAN, text: 'in a room?'},
@@ -61,7 +64,9 @@
                     {opcode: 'lastSender', blockType: Scratch.BlockType.REPORTER, text: 'last sender ID'},
                     {opcode: 'lastEvent', blockType: Scratch.BlockType.REPORTER, text: 'last multiplayer event'},
                     {opcode: 'lastError', blockType: Scratch.BlockType.REPORTER, text: 'connection error'},
-                    {opcode: 'getSharedVariable', blockType: Scratch.BlockType.REPORTER, text: 'shared variable [KEY]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'score'}}},
+                    {opcode: 'getSharedVariable', blockType: Scratch.BlockType.REPORTER, text: 'room variable [KEY]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'score'}}},
+                    {opcode: 'getMyVariable', blockType: Scratch.BlockType.REPORTER, text: 'my player variable [KEY]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'health'}}},
+                    {opcode: 'getPlayerVariable', blockType: Scratch.BlockType.REPORTER, text: 'player [PLAYER] variable [KEY]', arguments: {PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}, KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'health'}}},
                     {opcode: 'getPlayerX', blockType: Scratch.BlockType.REPORTER, text: 'player [PLAYER] x', arguments: {PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}}},
                     {opcode: 'getPlayerY', blockType: Scratch.BlockType.REPORTER, text: 'player [PLAYER] y', arguments: {PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}}}
                 ]
@@ -155,6 +160,10 @@
             this._send({type: 'variable', key: String(args.KEY || ''), value: String(args.VALUE ?? '')});
         }
 
+        setMyVariable(args) {
+            this._send({type: 'player_variable', key: String(args.KEY || ''), value: String(args.VALUE ?? '')});
+        }
+
         sendPosition(args) {
             this._send({type: 'position', x: Number(args.X) || 0, y: Number(args.Y) || 0});
         }
@@ -204,6 +213,21 @@
                 this._lastEvent = 'variable';
                 this._startHat('whenSharedVariable');
                 break;
+            case 'player_variable': {
+                const playerId = String(data.playerId || '');
+                const key = String(data.key || '');
+                if (!this.playerVariables[playerId]) this.playerVariables[playerId] = Object.create(null);
+                this.playerVariables[playerId][key] = String(data.value ?? '');
+                const player = this.players.find(item => item.id === playerId);
+                if (player) {
+                    if (!player.variables) player.variables = Object.create(null);
+                    player.variables[key] = String(data.value ?? '');
+                }
+                this._lastSender = playerId;
+                this._lastEvent = 'player variable';
+                this._startHat('whenPlayerVariable');
+                break;
+            }
             case 'position':
                 this.positions[String(data.playerId)] = {x: Number(data.x) || 0, y: Number(data.y) || 0};
                 break;
@@ -229,6 +253,13 @@
         lastEvent() { return this._lastEvent; }
         lastError() { return this._lastError; }
         getSharedVariable(args) { return this.variables[String(args.KEY)] ?? ''; }
+        getMyVariable(args) { return this.getPlayerVariable({PLAYER: this.playerId, KEY: args.KEY}); }
+        getPlayerVariable(args) {
+            const playerId = String(args.PLAYER || '');
+            const key = String(args.KEY || '');
+            const player = this.players.find(item => item.id === playerId);
+            return this.playerVariables[playerId]?.[key] ?? player?.variables?.[key] ?? '';
+        }
         getPlayerX(args) {
             const player = this._findPlayer(args.PLAYER);
             return player ? Number(player.x) || 0 : 0;
