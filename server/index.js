@@ -33,7 +33,7 @@ server.on('upgrade', (request, socket, head) => {
 const send = (ws, payload) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 };
-const publicPlayer = player => ({id: player.id, name: player.name, x: player.x, y: player.y});
+const publicPlayer = player => ({id: player.id, name: player.name, x: player.x, y: player.y, variables: {...player.variables}});
 const roomPlayers = room => Array.from(room.values(), publicPlayer);
 const broadcast = (room, payload, except = null) => {
     for (const player of room.values()) if (player.ws !== except) send(player.ws, payload);
@@ -53,7 +53,7 @@ const fail = (ws, message) => send(ws, {type: 'error', message});
 
 wss.on('connection', ws => {
     const player = {
-        id: crypto.randomUUID(), name: 'Player', room: '', x: 0, y: 0, ws,
+        id: crypto.randomUUID(), name: 'Player', room: '', x: 0, y: 0, variables: Object.create(null), ws,
         windowStartedAt: Date.now(), messageCount: 0
     };
     clients.set(ws, player);
@@ -102,6 +102,12 @@ wss.on('connection', ws => {
             const key = String(data.key || '').slice(0, 40);
             const value = String(data.value ?? '').slice(0, 500);
             if (key) broadcast(room, {type: 'variable', playerId: player.id, key, value});
+        } else if (data.type === 'player_variable') {
+            const key = String(data.key || '').trim().slice(0, 40);
+            const value = String(data.value ?? '').slice(0, 500);
+            if (!key) return;
+            player.variables[key] = value;
+            broadcast(room, {type: 'player_variable', playerId: player.id, key, value});
         } else if (data.type === 'broadcast') {
             broadcast(room, {type: 'message', from: player.id, message: String(data.message || '').slice(0, 1000)});
         } else if (data.type === 'direct') {
