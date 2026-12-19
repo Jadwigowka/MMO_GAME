@@ -5,8 +5,8 @@ This document describes only the initial multiplayer prototype. It is not a comm
 ## Components
 
 - The TurboWarp extension is the game-side adapter.
-- The Node.js relay forwards room events between connected clients.
-- The relay currently keeps room and player state in memory. Restarting it clears all rooms.
+- The Python FastAPI server relays room events between connected clients.
+- The server currently keeps room and player state in memory. Restarting it clears all rooms.
 
 ## Protocol messages
 
@@ -22,6 +22,19 @@ Server to client:
 - `joined`, `players`, `player_joined`, `player_left`;
 - `message`, `variable`, `player_variable`, `position`;
 - `error`.
+
+## Running locally
+
+From the `server/` directory:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 3000
+```
+
+The WebSocket endpoint is `ws://localhost:3000/ws`; health endpoint: `http://localhost:3000/health`.
 
 ## Known limitations
 
