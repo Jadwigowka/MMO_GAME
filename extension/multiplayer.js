@@ -61,6 +61,8 @@
                     {opcode: 'whenPlayerLeft', blockType: Scratch.BlockType.HAT, text: 'when a player leaves'},
                     {opcode: 'whenConnected', blockType: Scratch.BlockType.HAT, text: 'when connected to server'},
                     {opcode: 'whenDisconnected', blockType: Scratch.BlockType.HAT, text: 'when disconnected from server'},
+                    {opcode: 'whenJoinedWorld', blockType: Scratch.BlockType.HAT, text: 'when joined world'},
+                    {opcode: 'whenLeftWorld', blockType: Scratch.BlockType.HAT, text: 'when left world'},
                     {opcode: 'whenSharedVariable', blockType: Scratch.BlockType.HAT, text: 'when room variable changes'},
                     {opcode: 'whenPlayerVariable', blockType: Scratch.BlockType.HAT, text: 'when a player variable changes'},
                     '---',
@@ -244,6 +246,7 @@
                 }
                 this.variables = Object.assign(Object.create(null), data.roomVariables || {});
                 this._lastEvent = 'joined';
+                this._startHat('whenJoinedWorld');
                 break;
             case 'players':
                 this.players = Array.isArray(data.players) ? data.players : [];
@@ -260,10 +263,13 @@
                 this.positions = Object.create(null);
                 this.playerVariables = Object.create(null);
                 this._lastEvent = 'left room';
+                this._startHat('whenLeftWorld');
                 break;
             case 'player_joined':
                 if (data.player && data.player.id) {
                     this.players = this.players.filter(p => p.id !== data.player.id).concat(data.player);
+                    this.positions[data.player.id] = {x: Number(data.player.x) || 0, y: Number(data.player.y) || 0};
+                    this.playerVariables[data.player.id] = Object.assign(Object.create(null), data.player.variables || {});
                 }
                 this._lastSender = String(data.player && data.player.id || '');
                 this._lastEvent = 'player joined';
@@ -271,6 +277,8 @@
                 break;
             case 'player_left':
                 this.players = this.players.filter(p => p.id !== data.playerId);
+                delete this.positions[String(data.playerId || '')];
+                delete this.playerVariables[String(data.playerId || '')];
                 this._lastSender = String(data.playerId || '');
                 this._lastEvent = 'player left';
                 this._startHat('whenPlayerLeft');
