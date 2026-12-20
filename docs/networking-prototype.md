@@ -21,7 +21,7 @@ Client to server:
 
 Server to client:
 - `joined`, `players`, `player_joined`, `player_left`;
-- `message`, `variable`, `player_variable`, `position`;
+- `message`, `announcement`, `variable`, `player_variable`, `position`;
 - `error`.
 
 ## Running locally
