@@ -41,7 +41,7 @@ The WebSocket endpoint is `ws://localhost:3000/ws`; health endpoint: `http://loc
 
 - Room IDs are public and guessable.
 - There is no account or identity verification.
-- State is in memory and is not persisted.
+- Room variables are kept in server memory even when a room becomes empty, but are cleared on server restart. They are not yet stored in a database.
 - Player variables are currently client-writable; the server relays and stores them but does not validate game rules. Do not trust them for scores, currency, inventory, or other cheat-sensitive state.
 - There is no authoritative game simulation or anti-cheat validation.
 - The extension's default server URL is a placeholder and must be configured.
