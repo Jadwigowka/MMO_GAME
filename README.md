@@ -57,6 +57,6 @@ The root `render.yaml` configures a Python web service. Render installs `server/
 
 ## Status
 
-Early prototype. The server has basic payload and rate limits, but room IDs are public and there is no authentication, persistence, matchmaking, moderation, or end-to-end encryption. Player variables are client-writable and must not be trusted for scores, currency, inventory, or other cheat-sensitive state.
+Early prototype. Room variables survive while the server process is running, including periods when a room is empty, but they are not saved to disk and are cleared when the server restarts. Announcements are live events, not message history. Room IDs are public and there is no authentication, matchmaking, moderation, or end-to-end encryption. Player variables are client-writable and must not be trusted for scores, currency, inventory, or other cheat-sensitive state.
 
 The final game architecture, gameplay systems, and multiplayer design are intentionally not fixed yet.
