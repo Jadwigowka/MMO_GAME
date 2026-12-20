@@ -31,6 +31,7 @@
             this.positions = Object.create(null);
             this._connected = false;
             this.joined = false;
+            this._lastDisconnectReason = '';
         }
 
         getInfo() {
@@ -43,6 +44,7 @@
                 blocks: [
                     {opcode: 'connect', blockType: Scratch.BlockType.COMMAND, text: 'connect to server [URL]', arguments: {URL: {type: Scratch.ArgumentType.STRING, defaultValue: DEFAULT_SERVER}}},
                     {opcode: 'disconnect', blockType: Scratch.BlockType.COMMAND, text: 'disconnect'},
+                    {opcode: 'reconnect', blockType: Scratch.BlockType.COMMAND, text: 'reconnect to last server'},
                     {opcode: 'joinRoom', blockType: Scratch.BlockType.COMMAND, text: 'join room [ROOM] as [NAME]', arguments: {ROOM: {type: Scratch.ArgumentType.STRING, defaultValue: 'lobby'}, NAME: {type: Scratch.ArgumentType.STRING, defaultValue: 'Player'}}},
                     {opcode: 'leaveRoom', blockType: Scratch.BlockType.COMMAND, text: 'leave room'},
                     '---',
@@ -57,12 +59,16 @@
                     {opcode: 'whenAnnouncementReceived', blockType: Scratch.BlockType.HAT, text: 'when an announcement is received'},
                     {opcode: 'whenPlayerJoined', blockType: Scratch.BlockType.HAT, text: 'when a player joins'},
                     {opcode: 'whenPlayerLeft', blockType: Scratch.BlockType.HAT, text: 'when a player leaves'},
+                    {opcode: 'whenConnected', blockType: Scratch.BlockType.HAT, text: 'when connected to server'},
+                    {opcode: 'whenDisconnected', blockType: Scratch.BlockType.HAT, text: 'when disconnected from server'},
                     {opcode: 'whenSharedVariable', blockType: Scratch.BlockType.HAT, text: 'when room variable changes'},
                     {opcode: 'whenPlayerVariable', blockType: Scratch.BlockType.HAT, text: 'when a player variable changes'},
                     '---',
                     {opcode: 'connected', blockType: Scratch.BlockType.BOOLEAN, text: 'connected?'},
                     {opcode: 'inRoom', blockType: Scratch.BlockType.BOOLEAN, text: 'in a room?'},
                     {opcode: 'myId', blockType: Scratch.BlockType.REPORTER, text: 'my player ID'},
+                    {opcode: 'myName', blockType: Scratch.BlockType.REPORTER, text: 'my player name'},
+                    {opcode: 'playerName', blockType: Scratch.BlockType.REPORTER, text: 'name of player [PLAYER]', arguments: {PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}}},
                     {opcode: 'playerCount', blockType: Scratch.BlockType.REPORTER, text: 'players in room'},
                     {opcode: 'playerList', blockType: Scratch.BlockType.REPORTER, text: 'player IDs'},
                     {opcode: 'lastMessage', blockType: Scratch.BlockType.REPORTER, text: 'last message'},
@@ -96,7 +102,11 @@
                 this._lastError = 'Server URL must start with ws:// or wss://';
                 return;
             }
+            const previousRoom = this.room;
+            const previousName = this.playerName;
             this.disconnect();
+            this.room = previousRoom;
+            this.playerName = previousName;
             this.serverUrl = url;
             try {
                 const socket = new WebSocket(url);
@@ -105,6 +115,10 @@
                     this._connected = true;
                     this._lastError = '';
                     this._lastEvent = 'connected';
+                    this._startHat('whenConnected');
+                    if (previousRoom) {
+                        this._send({type: 'join', room: previousRoom, name: previousName});
+                    }
                 };
                 socket.onmessage = event => this._handleMessage(event.data);
                 socket.onerror = () => {
@@ -116,10 +130,20 @@
                     this.playerId = '';
                     this.players = [];
                     this._lastEvent = 'disconnected';
+                    this._lastDisconnectReason = 'Connection closed';
+                    this._startHat('whenDisconnected');
                 };
             } catch (error) {
                 this._lastError = String(error && error.message || error);
             }
+        }
+
+        reconnect() {
+            if (!this.serverUrl) {
+                this._lastError = 'No previous server URL';
+                return;
+            }
+            this.connect({URL: this.serverUrl});
         }
 
         disconnect() {
@@ -133,6 +157,8 @@
             this.joined = false;
             this.playerId = '';
             this.players = [];
+            this.positions = Object.create(null);
+            this.playerVariables = Object.create(null);
             this.room = '';
         }
 
@@ -153,7 +179,13 @@
         }
 
         leaveRoom() {
-            this.disconnect();
+            if (!this.joined) return;
+            this._send({type: 'leave'});
+            this.joined = false;
+            this.room = '';
+            this.players = [];
+            this.positions = Object.create(null);
+            this.playerVariables = Object.create(null);
         }
 
         broadcastMessage(args) {
@@ -203,11 +235,31 @@
                 this.joined = true;
                 this.playerId = String(data.playerId || '');
                 this.players = Array.isArray(data.players) ? data.players : [];
+                this.positions = Object.create(null);
+                this.playerVariables = Object.create(null);
+                for (const player of this.players) {
+                    if (!player || !player.id) continue;
+                    this.positions[player.id] = {x: Number(player.x) || 0, y: Number(player.y) || 0};
+                    this.playerVariables[player.id] = Object.assign(Object.create(null), player.variables || {});
+                }
                 this.variables = Object.assign(Object.create(null), data.roomVariables || {});
                 this._lastEvent = 'joined';
                 break;
             case 'players':
                 this.players = Array.isArray(data.players) ? data.players : [];
+                for (const player of this.players) {
+                    if (!player || !player.id) continue;
+                    this.positions[player.id] = {x: Number(player.x) || 0, y: Number(player.y) || 0};
+                    this.playerVariables[player.id] = Object.assign(Object.create(null), player.variables || {});
+                }
+                break;
+            case 'left':
+                this.joined = false;
+                this.room = '';
+                this.players = [];
+                this.positions = Object.create(null);
+                this.playerVariables = Object.create(null);
+                this._lastEvent = 'left room';
                 break;
             case 'player_joined':
                 if (data.player && data.player.id) {
@@ -258,9 +310,17 @@
                 this._startHat('whenPlayerVariable');
                 break;
             }
-            case 'position':
-                this.positions[String(data.playerId)] = {x: Number(data.x) || 0, y: Number(data.y) || 0};
+            case 'position': {
+                const id = String(data.playerId || '');
+                const position = {x: Number(data.x) || 0, y: Number(data.y) || 0};
+                this.positions[id] = position;
+                const player = this.players.find(item => item.id === id);
+                if (player) {
+                    player.x = position.x;
+                    player.y = position.y;
+                }
                 break;
+            }
             case 'error':
                 this._lastError = String(data.message || 'Server error');
                 break;
@@ -276,6 +336,12 @@
         connected() { return this._connected; }
         inRoom() { return this.joined; }
         myId() { return this.playerId; }
+        myName() { return this.playerName; }
+        playerName(args) {
+            const id = String(args.PLAYER || '');
+            const player = this.players.find(item => item.id === id);
+            return player ? String(player.name || '') : '';
+        }
         playerCount() { return this.players.length; }
         playerList() { return this.players.map(p => p.id).join(', '); }
         lastMessage() { return this._lastMessage; }
