@@ -19,6 +19,7 @@ RATE_LIMIT = 80
 RATE_WINDOW_SECONDS = 10
 
 rooms: dict[str, dict[str, dict]] = {}
+room_variables: dict[str, dict[str, str]] = {}
 clients: dict[WebSocket, dict] = {}
 state_lock = asyncio.Lock()
 
@@ -109,12 +110,14 @@ async def handle_message(websocket: WebSocket, player: dict, data: dict) -> None
             player["name"] = name
             room[player["id"]] = player
             snapshot = room_players(room)
+            variables_snapshot = dict(room_variables.setdefault(room_id, {}))
 
         await send_json(websocket, {
             "type": "joined",
             "playerId": player["id"],
             "room": room_id,
             "players": snapshot,
+            "roomVariables": variables_snapshot,
         })
         await broadcast(room, {
             "type": "player_joined",
@@ -153,6 +156,7 @@ async def handle_message(websocket: WebSocket, player: dict, data: dict) -> None
         key = str(data.get("key") or "")[:40]
         value = str(data.get("value") if data.get("value") is not None else "")[:500]
         if key:
+            room_variables.setdefault(room_id, {})[key] = value
             await broadcast(room, {
                 "type": "variable",
                 "playerId": player["id"],
@@ -179,6 +183,28 @@ async def handle_message(websocket: WebSocket, player: dict, data: dict) -> None
             "type": "message",
             "from": player["id"],
             "message": message,
+        })
+
+    elif message_type == "announcement":
+        title = str(data.get("title") or "").strip()[:100]
+        payload = data.get("data", {})
+        try:
+            encoded_payload = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        except (TypeError, ValueError):
+            await fail(websocket, "Announcement data must be valid JSON")
+            return
+        if len(encoded_payload.encode("utf-8")) > 4096:
+            await fail(websocket, "Announcement data is too large")
+            return
+        if not title:
+            await fail(websocket, "Announcement title cannot be empty")
+            return
+        await broadcast(room, {
+            "type": "announcement",
+            "id": str(uuid.uuid4()),
+            "from": player["id"],
+            "title": title,
+            "data": payload,
         })
 
     elif message_type == "direct":
