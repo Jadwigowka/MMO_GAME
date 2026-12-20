@@ -17,12 +17,13 @@ Client to server:
 - `variable`: update a room-wide string key/value pair. The server stores it and sends the current variable snapshot to players when they join;
 - `announcement`: send a room-wide announcement with a title and JSON data payload (up to 4 KiB);
 - `player_variable`: update a string variable owned by the sending player. The server stores it on that player and broadcasts the change to the room;
-- `position`: publish numeric X/Y coordinates.
+- `position`: publish numeric X/Y coordinates; the server updates the player's state and broadcasts the position to the whole room;
+- `leave`: leave the current room while keeping the WebSocket connection open.
 
 Server to client:
 - `joined`, `players`, `player_joined`, `player_left`;
 - `message`, `announcement`, `variable`, `player_variable`, `position`;
-- `error`.
+- `error`, `left`.
 
 ## Running locally
 
@@ -45,6 +46,7 @@ The WebSocket endpoint is `ws://localhost:3000/ws`; health endpoint: `http://loc
 - Player variables are currently client-writable; the server relays and stores them but does not validate game rules. Do not trust them for scores, currency, inventory, or other cheat-sensitive state.
 - There is no authoritative game simulation or anti-cheat validation.
 - The extension's default server URL is a placeholder and must be configured.
+- Reconnection is currently user-triggered with the reconnect block; it attempts to rejoin the last room after the socket opens.
 - The prototype has not yet been validated in a complete end-to-end multiplayer game session.
 
 These limitations should be addressed only after the actual game requirements and threat model are defined.
