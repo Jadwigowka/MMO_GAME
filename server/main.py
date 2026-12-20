@@ -88,6 +88,11 @@ async def handle_message(websocket: WebSocket, player: dict, data: dict) -> None
         await fail(websocket, "Invalid message")
         return
 
+    if message_type == "leave":
+        await leave_room(player)
+        await send_json(websocket, {"type": "left"})
+        return
+
     if message_type == "join":
         await leave_room(player)
 
@@ -150,7 +155,7 @@ async def handle_message(websocket: WebSocket, player: dict, data: dict) -> None
             "playerId": player["id"],
             "x": x,
             "y": y,
-        }, except_ws=websocket)
+        })
 
     elif message_type == "variable":
         key = str(data.get("key") or "")[:40]
