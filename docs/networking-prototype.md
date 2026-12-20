@@ -14,7 +14,8 @@ Client to server:
 - `join`: join a room and set a display name;
 - `broadcast`: send a message to everyone in the room;
 - `direct`: send a message to one player ID;
-- `variable`: publish a room-wide string key/value update;
+- `variable`: update a room-wide string key/value pair. The server stores it and sends the current variable snapshot to players when they join;
+- `announcement`: send a room-wide announcement with a title and JSON data payload (up to 4 KiB);
 - `player_variable`: update a string variable owned by the sending player. The server stores it on that player and broadcasts the change to the room;
 - `position`: publish numeric X/Y coordinates.
 
