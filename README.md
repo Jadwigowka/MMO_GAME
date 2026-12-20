@@ -18,7 +18,8 @@ The extension currently supports:
 - joining a room with a player name;
 - listing players and receiving join/leave events;
 - broadcasting and sending direct messages;
-- sharing room-wide string variables;
+- sending structured room announcements with JSON data;
+- sharing room-wide string variables that are restored when someone rejoins the same room;
 - storing and synchronizing per-player string variables, readable by player ID;
 - synchronizing player X/Y positions.
 
