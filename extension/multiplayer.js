@@ -24,6 +24,9 @@
             this._lastError = '';
             this._lastEvent = '';
             this.variables = Object.create(null);
+            this._lastAnnouncementTitle = '';
+            this._lastAnnouncementData = '{}';
+            this._lastAnnouncementSender = '';
             this.playerVariables = Object.create(null);
             this.positions = Object.create(null);
             this._connected = false;
@@ -44,12 +47,14 @@
                     {opcode: 'leaveRoom', blockType: Scratch.BlockType.COMMAND, text: 'leave room'},
                     '---',
                     {opcode: 'broadcastMessage', blockType: Scratch.BlockType.COMMAND, text: 'send message [MESSAGE] to everyone', arguments: {MESSAGE: {type: Scratch.ArgumentType.STRING, defaultValue: 'hello!'}}},
+                    {opcode: 'sendAnnouncement', blockType: Scratch.BlockType.COMMAND, text: 'announce [TITLE] with data [DATA]', arguments: {TITLE: {type: Scratch.ArgumentType.STRING, defaultValue: 'Alarm'}, DATA: {type: Scratch.ArgumentType.STRING, defaultValue: '{"event":"alarm","level":3}'}}},
                     {opcode: 'sendToPlayer', blockType: Scratch.BlockType.COMMAND, text: 'send [MESSAGE] to player [PLAYER]', arguments: {MESSAGE: {type: Scratch.ArgumentType.STRING, defaultValue: 'hello!'}, PLAYER: {type: Scratch.ArgumentType.STRING, defaultValue: ''}}},
                     {opcode: 'setSharedVariable', blockType: Scratch.BlockType.COMMAND, text: 'set room variable [KEY] = [VALUE]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'score'}, VALUE: {type: Scratch.ArgumentType.STRING, defaultValue: '0'}}},
                     {opcode: 'setMyVariable', blockType: Scratch.BlockType.COMMAND, text: 'set my player variable [KEY] = [VALUE]', arguments: {KEY: {type: Scratch.ArgumentType.STRING, defaultValue: 'health'}, VALUE: {type: Scratch.ArgumentType.STRING, defaultValue: '100'}}}, 
                     {opcode: 'sendPosition', blockType: Scratch.BlockType.COMMAND, text: 'send my position x: [X] y: [Y]', arguments: {X: {type: Scratch.ArgumentType.NUMBER, defaultValue: 0}, Y: {type: Scratch.ArgumentType.NUMBER, defaultValue: 0}}},
                     '---',
                     {opcode: 'whenMessageReceived', blockType: Scratch.BlockType.HAT, text: 'when multiplayer message received'},
+                    {opcode: 'whenAnnouncementReceived', blockType: Scratch.BlockType.HAT, text: 'when an announcement is received'},
                     {opcode: 'whenPlayerJoined', blockType: Scratch.BlockType.HAT, text: 'when a player joins'},
                     {opcode: 'whenPlayerLeft', blockType: Scratch.BlockType.HAT, text: 'when a player leaves'},
                     {opcode: 'whenSharedVariable', blockType: Scratch.BlockType.HAT, text: 'when room variable changes'},
@@ -61,6 +66,9 @@
                     {opcode: 'playerCount', blockType: Scratch.BlockType.REPORTER, text: 'players in room'},
                     {opcode: 'playerList', blockType: Scratch.BlockType.REPORTER, text: 'player IDs'},
                     {opcode: 'lastMessage', blockType: Scratch.BlockType.REPORTER, text: 'last message'},
+                    {opcode: 'lastAnnouncementTitle', blockType: Scratch.BlockType.REPORTER, text: 'last announcement title'},
+                    {opcode: 'lastAnnouncementData', blockType: Scratch.BlockType.REPORTER, text: 'last announcement data (JSON)'},
+                    {opcode: 'lastAnnouncementSender', blockType: Scratch.BlockType.REPORTER, text: 'last announcement sender ID'},
                     {opcode: 'lastSender', blockType: Scratch.BlockType.REPORTER, text: 'last sender ID'},
                     {opcode: 'lastEvent', blockType: Scratch.BlockType.REPORTER, text: 'last multiplayer event'},
                     {opcode: 'lastError', blockType: Scratch.BlockType.REPORTER, text: 'connection error'},
@@ -152,6 +160,19 @@
             this._send({type: 'broadcast', message: String(args.MESSAGE ?? '')});
         }
 
+        sendAnnouncement(args) {
+            const title = String(args.TITLE ?? '').trim();
+            const rawData = String(args.DATA ?? '{}');
+            let data;
+            try {
+                data = JSON.parse(rawData);
+            } catch (error) {
+                this._lastError = 'Announcement data must be valid JSON';
+                return;
+            }
+            this._send({type: 'announcement', title, data});
+        }
+
         sendToPlayer(args) {
             this._send({type: 'direct', playerId: String(args.PLAYER || ''), message: String(args.MESSAGE ?? '')});
         }
@@ -182,6 +203,7 @@
                 this.joined = true;
                 this.playerId = String(data.playerId || '');
                 this.players = Array.isArray(data.players) ? data.players : [];
+                this.variables = Object.assign(Object.create(null), data.roomVariables || {});
                 this._lastEvent = 'joined';
                 break;
             case 'players':
@@ -200,6 +222,14 @@
                 this._lastSender = String(data.playerId || '');
                 this._lastEvent = 'player left';
                 this._startHat('whenPlayerLeft');
+                break;
+            case 'announcement':
+                this._lastAnnouncementTitle = String(data.title || '');
+                this._lastAnnouncementData = JSON.stringify(data.data ?? {});
+                this._lastAnnouncementSender = String(data.from || '');
+                this._lastEvent = 'announcement';
+                this._lastSender = this._lastAnnouncementSender;
+                this._startHat('whenAnnouncementReceived');
                 break;
             case 'message':
                 this._lastMessage = String(data.message ?? '');
@@ -249,6 +279,9 @@
         playerCount() { return this.players.length; }
         playerList() { return this.players.map(p => p.id).join(', '); }
         lastMessage() { return this._lastMessage; }
+        lastAnnouncementTitle() { return this._lastAnnouncementTitle; }
+        lastAnnouncementData() { return this._lastAnnouncementData; }
+        lastAnnouncementSender() { return this._lastAnnouncementSender; }
         lastSender() { return this._lastSender; }
         lastEvent() { return this._lastEvent; }
         lastError() { return this._lastError; }
