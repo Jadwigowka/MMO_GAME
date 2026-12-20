@@ -21,7 +21,10 @@ The extension currently supports:
 - sending structured room announcements with JSON data;
 - sharing room-wide string variables that are restored when someone rejoins the same room;
 - storing and synchronizing per-player string variables, readable by player ID;
-- synchronizing player X/Y positions.
+- synchronizing player X/Y positions, including position snapshots for players who join later;
+- leaving a room without closing the server connection;
+- manually reconnecting to the last server and rejoining the previous room;
+- connection and disconnection event hats, plus player-name reporters.
 
 ### Run the server locally
 
@@ -59,4 +62,4 @@ The root `render.yaml` configures a Python web service. Render installs `server/
 
 Early prototype. Room variables survive while the server process is running, including periods when a room is empty, but they are not saved to disk and are cleared when the server restarts. Announcements are live events, not message history. Room IDs are public and there is no authentication, matchmaking, moderation, or end-to-end encryption. Player variables are client-writable and must not be trusted for scores, currency, inventory, or other cheat-sensitive state.
 
-The final game architecture, gameplay systems, and multiplayer design are intentionally not fixed yet.
+The final game architecture and gameplay systems are intentionally not fixed yet. This remains a networking prototype: it does not yet provide a persistent MMO world, accounts, authoritative movement simulation, or anti-cheat validation.
